@@ -1,0 +1,142 @@
+"""
+Offline tests for the HTTP layer, run against httpx2.MockTransport.
+"""
+
+import json
+
+import httpx2
+import pytest
+
+from fulfil_client import BearerAuth, Client, ClientError, ServerError
+from fulfil_client.client import RateLimitRetryTransport
+from fulfil_client.exceptions import AuthenticationError, RateLimitError, UserError
+
+
+def make_client(handler, **kwargs):
+    kwargs.setdefault("context", {"company": 1})
+    return Client("acme", "api-key", transport=httpx2.MockTransport(handler), **kwargs)
+
+
+def test_rpc_request_shape():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[{"id": 1}])
+
+    client = make_client(handler, user_agent="test-agent")
+    assert client.model("res.partner").search_read([], 0, 1, None, ["name"]) == [
+        {"id": 1}
+    ]
+    client.model("res.partner").write([1], {"name": "x"})
+
+    query, put = seen
+    assert query.method == "QUERY"
+    assert put.method == "PUT"
+    assert str(query.url).startswith(
+        "https://acme.fulfil.io/api/v2/model/res.partner/search_read?"
+    )
+    assert json.loads(query.url.params["context"]) == {"company": 1}
+    assert json.loads(query.content) == [[], 0, 1, None, ["name"]]
+    assert query.headers["x-api-key"] == "api-key"
+    assert query.headers["user-agent"] == "test-agent"
+
+
+def test_find_omits_field_param_when_none():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[])
+
+    model = make_client(handler).model("ir.model")
+    model.find([])
+    model.find([], fields=["a", "b"])
+    assert "field" not in seen[0].url.params
+    assert seen[1].url.params.get_list("field") == ["a", "b"]
+
+
+def test_report_sends_json_body():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json={"ok": True})
+
+    make_client(handler).report("sale.order").execute(records=[1])
+    assert json.loads(seen[0].content) == {"objects": [1], "data": {}}
+
+
+@pytest.mark.parametrize(
+    "response, exc",
+    [
+        (httpx2.Response(400, json={"type": "UserError", "message": "m"}), UserError),
+        (httpx2.Response(400, json={"type": "Other"}), ClientError),
+        (httpx2.Response(401, json={"message": "no"}), AuthenticationError),
+        (httpx2.Response(429, json={"message": "slow"}), RateLimitError),
+        (httpx2.Response(404, json={"message": "missing"}), ClientError),
+        (httpx2.Response(500, text="boom", headers={"X-Sentry-ID": "s1"}), ServerError),
+    ],
+)
+def test_error_mapping(response, exc):
+    client = make_client(lambda request: response)
+    with pytest.raises(exc) as info:
+        client.model("res.partner").search([])
+    if exc is UserError:
+        assert info.value.message == "m"
+    else:
+        assert info.value.code == response.status_code
+    if exc is ServerError:
+        assert info.value.sentry_id == "s1"
+
+
+def test_bearer_auth_header():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[])
+
+    client = Client(
+        "acme",
+        auth=BearerAuth("tok"),
+        context={},
+        transport=httpx2.MockTransport(handler),
+    )
+    client.model("a").search([])
+    assert seen[0].headers["authorization"] == "Bearer tok"
+
+
+def test_rate_limit_retry_then_success(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("fulfil_client.client.time.sleep", sleeps.append)
+    statuses = iter([429, 429, 200])
+
+    def handler(request):
+        status = next(statuses)
+        headers = {"Retry-After": "3"} if len(sleeps) == 1 else {}
+        return httpx2.Response(status, json=[1], headers=headers)
+
+    client = make_client(handler, retry_on_rate_limit=True)
+    # QUERY is not in urllib3's retryable methods; it must be retried here.
+    assert client.model("a").search([]) == [1]
+    assert sleeps == [0.5, 3.0]
+
+
+def test_rate_limit_retry_exhausted_raises(monkeypatch):
+    monkeypatch.setattr("fulfil_client.client.time.sleep", lambda s: None)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx2.Response(429, json={"message": "slow"})
+
+    client = make_client(handler, retry_on_rate_limit=True)
+    with pytest.raises(RateLimitError):
+        client.model("a").write([1], {})
+    assert len(calls) == 6  # 1 + 5 retries
+
+
+def test_retry_transport_backoff_capped():
+    t = RateLimitRetryTransport(None, max_backoff=4)
+    assert t._delay(10, httpx2.Response(429)) == 4

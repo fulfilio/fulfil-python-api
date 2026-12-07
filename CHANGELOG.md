@@ -15,8 +15,20 @@ Releases up to 3.2.0 are listed on
   a minimal `fulfil_client.money.Money` with `amount`, `currency`,
   `format()` and ordering. Arithmetic is not supported; use `.amount`.
 - Dropped the unused `pyjwt` dependency.
+- `requests` is replaced by [`httpx2`](https://github.com/pydantic/httpx2).
+  `Client.session` is an `httpx2.Client`, `response_received` subscribers
+  get `httpx2.Response` objects, network errors are `httpx2` exceptions,
+  and `BearerAuth`/`APIKeyAuth` are `httpx2.Auth` subclasses.
+- `retry_on_rate_limit` retries 429s on every method (QUERY and POST were
+  not retried before), honours `Retry-After`, and raises `RateLimitError`
+  once retries run out instead of `requests.exceptions.RetryError`.
 
 ### Changed
+
+- Default timeout: 10s connect, no read timeout. Override with
+  `Client(timeout=...)`.
+- New `Client(transport=...)`, plus `Client.close()` and context manager
+  support.
 
 - New `signals` extra (`pip install fulfil_client[signals]`) installs
   `blinker`. Without it, `response_received` stays a no-op.

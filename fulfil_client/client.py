@@ -2,15 +2,14 @@ import base64
 import hashlib
 import hmac
 import logging
+import time
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime
 from functools import wraps
 
-import requests
+import httpx2
 from more_itertools import chunked
-from requests.adapters import HTTPAdapter
-from requests.packages.urllib3.util.retry import Retry
 
 from .exceptions import (
     AuthenticationError,
@@ -25,12 +24,65 @@ from .signals import response_received
 
 request_logger = logging.getLogger("fulfil_client.request")
 
+#: Default timeout: fail fast when the host is unreachable, but never cut off
+#: a slow RPC (reports, large writes) while the server is still working on it.
+DEFAULT_TIMEOUT = httpx2.Timeout(None, connect=10.0)
+
+
+class RateLimitRetryTransport(httpx2.BaseTransport):
+    """
+    Retries requests that the server rejected with 429 Too Many Requests,
+    with exponential backoff, honouring ``Retry-After`` when the server sends
+    one.
+
+    A 429 means the request was not processed, so this is safe for every
+    method, including the non-idempotent PUT/POST RPCs. When the retries
+    run out, the last 429 response is returned and surfaces to the caller as
+    :class:`RateLimitError`.
+    """
+
+    def __init__(self, transport, retries=5, backoff_factor=0.5, max_backoff=120):
+        self.transport = transport
+        self.retries = retries
+        self.backoff_factor = backoff_factor
+        self.max_backoff = max_backoff
+
+    def _delay(self, attempt, response):
+        delay = self.backoff_factor * (2**attempt)
+        retry_after = response.headers.get("Retry-After")
+        if retry_after is not None:
+            try:
+                delay = max(delay, float(retry_after))
+            except ValueError:
+                pass  # HTTP-date form; fall back to backoff
+        return min(delay, self.max_backoff)
+
+    def handle_request(self, request):
+        for attempt in range(self.retries):
+            response = self.transport.handle_request(request)
+            if response.status_code != 429:
+                return response
+            delay = self._delay(attempt, response)
+            response.close()
+            request_logger.info(
+                "429 from %s, retry %d/%d in %.1fs",
+                request.url,
+                attempt + 1,
+                self.retries,
+                delay,
+            )
+            time.sleep(delay)
+        return self.transport.handle_request(request)
+
+    def close(self):
+        self.transport.close()
+
 
 def json_response(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
         rv = function(*args, **kwargs)
-        if rv.status_code != requests.codes.ok:
+        if rv.status_code != httpx2.codes.OK:
             if rv.status_code == 400:
                 # Usually an user error
                 error = loads(rv.text)
@@ -70,7 +122,7 @@ def json_response(function):
     return wrapper
 
 
-class BearerAuth(requests.auth.AuthBase):
+class BearerAuth(httpx2.Auth):
     "Bearer Authentication"
 
     type_ = "BearerAuth"
@@ -78,12 +130,12 @@ class BearerAuth(requests.auth.AuthBase):
     def __init__(self, access_token):
         self.access_token = access_token
 
-    def __call__(self, r):
-        r.headers["Authorization"] = "Bearer " + self.access_token
-        return r
+    def auth_flow(self, request):
+        request.headers["Authorization"] = "Bearer " + self.access_token
+        yield request
 
 
-class APIKeyAuth(requests.auth.AuthBase):
+class APIKeyAuth(httpx2.Auth):
     "API key based Authentication"
 
     type_ = "APIKey"
@@ -91,9 +143,9 @@ class APIKeyAuth(requests.auth.AuthBase):
     def __init__(self, api_key):
         self.api_key = api_key
 
-    def __call__(self, r):
-        r.headers["x-api-key"] = self.api_key
-        return r
+    def auth_flow(self, request):
+        request.headers["x-api-key"] = self.api_key
+        yield request
 
 
 class Client:
@@ -106,7 +158,17 @@ class Client:
         user_agent="Python Client",
         base_url="fulfil.io",
         retry_on_rate_limit=False,
+        timeout=DEFAULT_TIMEOUT,
+        transport=None,
     ):
+        """
+        :param timeout: Passed to :class:`httpx2.Client`. Defaults to a 10s
+                        connect timeout and no read timeout.
+        :param transport: An :class:`httpx2.BaseTransport` to send requests
+                          through (e.g. :class:`httpx2.MockTransport` in
+                          tests). Defaults to an :class:`httpx2.HTTPTransport`
+                          that retries failed connections.
+        """
         self.subdomain = subdomain
 
         if self.subdomain == "localhost":
@@ -116,30 +178,23 @@ class Client:
 
         self.base_url = "%s/api/v2" % self.host
 
-        self.session = requests.Session()
+        if transport is None:
+            # Connect failures happen before anything reaches the server,
+            # so retrying them is safe for every method.
+            transport = httpx2.HTTPTransport(retries=3)
+        if retry_on_rate_limit:
+            transport = RateLimitRetryTransport(transport)
+
+        self.session = httpx2.Client(
+            transport=transport,
+            timeout=timeout,
+            follow_redirects=True,
+            headers={"User-Agent": user_agent},
+        )
         if api_key is not None:
             self.set_auth(APIKeyAuth(api_key))
         else:
             self.set_auth(auth)
-
-        if retry_on_rate_limit:
-            retries = 5
-            retry = Retry(
-                total=retries,
-                read=retries,
-                connect=retries,
-                backoff_factor=0.5,
-                status_forcelist=(429,),
-            )
-            adapter = HTTPAdapter(max_retries=retry)
-            self.session.mount("http://", adapter)
-            self.session.mount("https://", adapter)
-
-        self.session.headers.update(
-            {
-                "User-Agent": user_agent,
-            }
-        )
 
         self.context = {}
         if context is not None:
@@ -158,6 +213,16 @@ class Client:
 
     def set_user_agent(self, user_agent):
         self.session.headers.update({"User-Agent": user_agent})
+
+    def close(self):
+        "Close the underlying connection pool"
+        self.session.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self.close()
 
     def refresh_context(self):
         """
@@ -275,7 +340,7 @@ class Wizard:
         request_logger.debug("Wizard::%s.execute::%s" % (self.wizard_name, state))
         rv = self.client.session.put(
             self.path + "/execute",
-            dumps([session_id, data, state, ctx]),
+            content=dumps([session_id, data, state, ctx]),
         )
         # Call response signal
         return rv
@@ -285,7 +350,7 @@ class Wizard:
         ctx = self.client.context.copy()
         ctx.update(context or {})
         request_logger.debug("Wizard::%s.create" % (self.wizard_name,))
-        rv = self.client.session.put(self.path + "/create", dumps([ctx]))
+        rv = self.client.session.put(self.path + "/create", content=dumps([ctx]))
         # Call response signal
         return rv
 
@@ -293,7 +358,9 @@ class Wizard:
     def delete(self, session_id):
         ctx = self.client.context.copy()
         request_logger.debug("Wizard::%s.delete" % (self.wizard_name,))
-        rv = self.client.session.put(self.path + "/delete", dumps([session_id, ctx]))
+        rv = self.client.session.put(
+            self.path + "/delete", content=dumps([session_id, ctx])
+        )
         # Call response signal
         return rv
 
@@ -340,7 +407,7 @@ class Model:
             rv = self.client.session.request(
                 http_method,
                 self.path + "/%s" % name,
-                data=dumps(args),
+                content=dumps(args),
                 params={
                     "context": dumps(context),
                 },
@@ -422,17 +489,16 @@ class Model:
         if filter is None:
             filter = []
 
-        rv = self.client.session.get(
-            self.path,
-            params={
-                "filter": dumps(filter or []),
-                "page": page,
-                "per_page": per_page,
-                "field": fields,
-                "order": dumps(order),
-                "context": dumps(context or self.client.context),
-            },
-        )
+        params = {
+            "filter": dumps(filter or []),
+            "page": page,
+            "per_page": per_page,
+            "order": dumps(order),
+            "context": dumps(context or self.client.context),
+        }
+        if fields is not None:
+            params["field"] = fields
+        rv = self.client.session.get(self.path, params=params)
         response_received.send(rv)
         return rv
 
@@ -491,7 +557,7 @@ class InteractiveReport:
         context.update(kwargs.pop("context", {}))
         rv = self.client.session.put(
             self.path,
-            dumps([kwargs]),
+            content=dumps([kwargs]),
             params={
                 "context": dumps(context),
             },
