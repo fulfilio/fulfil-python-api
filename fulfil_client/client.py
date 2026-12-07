@@ -31,9 +31,10 @@ DEFAULT_TIMEOUT = httpx2.Timeout(None, connect=10.0)
 
 class RateLimitRetryTransport(httpx2.BaseTransport):
     """
-    Retries requests that the server rejected with 429 Too Many Requests,
-    with exponential backoff, honouring ``Retry-After`` when the server sends
-    one.
+    Retries requests that the server rejected with 429 Too Many Requests.
+    Waits until the ``X-RateLimit-Reset`` time the server sends, but never
+    less than the exponential backoff, so concurrent clients don't all
+    retry in the same second.
 
     A 429 means the request was not processed, so this is safe for every
     method, including the non-idempotent PUT/POST RPCs. When the retries
@@ -49,12 +50,9 @@ class RateLimitRetryTransport(httpx2.BaseTransport):
 
     def _delay(self, attempt, response):
         delay = self.backoff_factor * (2**attempt)
-        retry_after = response.headers.get("Retry-After")
-        if retry_after is not None:
-            try:
-                delay = max(delay, float(retry_after))
-            except ValueError:
-                pass  # HTTP-date form; fall back to backoff
+        reset = response.headers.get("X-RateLimit-Reset")  # unix time
+        if reset is not None:
+            delay = max(delay, float(reset) - time.time())
         return min(delay, self.max_backoff)
 
     def handle_request(self, request):

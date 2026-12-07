@@ -20,8 +20,9 @@ Releases up to 3.2.0 are listed on
   get `httpx2.Response` objects, network errors are `httpx2` exceptions,
   and `BearerAuth`/`APIKeyAuth` are `httpx2.Auth` subclasses.
 - `retry_on_rate_limit` retries 429s on every method (QUERY and POST were
-  not retried before), honours `Retry-After`, and raises `RateLimitError`
-  once retries run out instead of `requests.exceptions.RetryError`.
+  not retried before), waits until the server's `X-RateLimit-Reset` time,
+  and raises `RateLimitError` once retries run out instead of
+  `requests.exceptions.RetryError`.
 - `oauth.Session` is an `httpx2.Client` built on `oauthlib` instead of
   `requests_oauthlib.OAuth2Session`. `base_url` is an `httpx2.URL`, so use
   `base_url.join(path)` instead of string concatenation. The token request
