@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
+from importlib.metadata import version
 
 __author__ = "Fulfil.IO Inc."
 __email__ = "hello@fulfil.io"
-__version__ = "3.2.0"
+__version__ = version("fulfil_client")
 
 # flake8: noqa
 

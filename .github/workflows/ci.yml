@@ -1,39 +1,28 @@
-name: CI (pip)
-on: [push, pull_request]
+name: CI
+on:
+  push:
+    branches: [develop]
+  pull_request:
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-      - name: Python Lint
-        run: |
-          pip install ruff>=0.4.3
-          ruff check .
-          ruff format --check .
-  build:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11"]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v3
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements_dev.txt
-
-      - name: Install from source (required for the pre-commit tests)
-        run: pip install .
-
-      - name: Test with pytest
-        run: pytest tests/test_serialization.py
+      - run: uv run pytest tests/test_serialization.py
+      - run: uv build
