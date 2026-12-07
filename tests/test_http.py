@@ -59,6 +59,37 @@ def test_find_omits_field_param_when_none():
     assert seen[1].url.params.get_list("field") == ["a", "b"]
 
 
+def test_no_context_fetched_or_sent_by_default():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[])
+
+    client = Client("acme", "api-key", transport=httpx2.MockTransport(handler))
+    assert seen == []  # no preferences fetched at construction
+    model = client.model("res.partner")
+    model.search([])
+    model.get(1)
+    model.find([])
+    client.report("sale.order").execute(records=[1])
+    assert [r.url.params.get("context") for r in seen] == [None] * 4
+
+
+def test_context_overrides_merge():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[])
+
+    model = make_client(handler).model("res.partner")  # context={"company": 1}
+    model.search([], context={"language": "fr"})
+    model.find([], context={"language": "fr"})
+    expected = {"company": 1, "language": "fr"}
+    assert [json.loads(r.url.params["context"]) for r in seen] == [expected] * 2
+
+
 def test_report_sends_json_body():
     seen = []
 

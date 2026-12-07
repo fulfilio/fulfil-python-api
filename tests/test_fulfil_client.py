@@ -5,6 +5,7 @@ test_fulfil_client
 Tests for `fulfil_client` module.
 """
 
+import httpx2
 import pytest
 
 from fulfil_client import Client, ClientError, ServerError
@@ -86,9 +87,14 @@ def test_raises_server_error(client):
         Model.search(1)
 
 
-def test_raises_client_error():
+def test_bad_key_raises_on_first_request():
+    "Construction does no I/O; a bad key fails on the first call"
+    transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(401, json={"message": "bad key"})
+    )
+    client = Client("demo", "wrong-api-key", transport=transport)
     with pytest.raises(ClientError):
-        Client("demo", "wrong-api-key")
+        client.model("res.user").search([])
 
 
 def test_wizard_implementation(oauth_client):
@@ -111,9 +117,3 @@ def test_wizard_implementation(oauth_client):
         assert "res_id" in data
         assert len(data["res_id"]) == 1
     Party.delete(data["res_id"])
-
-
-def test_403():
-    "Connect with invalid creds and get ClientError"
-    with pytest.raises(ClientError):
-        Client("demo", "xxxx")

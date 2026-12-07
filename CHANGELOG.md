@@ -27,9 +27,19 @@ Releases up to 3.2.0 are listed on
   `requests_oauthlib.OAuth2Session`. `base_url` is an `httpx2.URL`, so use
   `base_url.join(path)` instead of string concatenation. The token request
   is unchanged (client credentials as Basic auth).
+- `Client` no longer fetches the user's preferences when it is created,
+  and requests no longer send the full context. The server builds the
+  context from the user's current preferences; only overrides (the
+  `context=` given to `Client` and to each call) are sent. As a result:
+  - `client.context` holds only those overrides, not the preferences.
+  - Invalid credentials raise on the first request, not in `Client()`.
+  - Long-lived clients follow preference changes (e.g. the user's
+    company). Pass `context={...}` or call `refresh_context()` to pin it.
 
 ### Changed
 
+- `Model.find(context=...)` merges with the client's context like every
+  other call, instead of replacing it.
 - Default timeout: 10s connect, no read timeout. Override with
   `Client(timeout=...)`.
 - New `Client(transport=...)`, plus `Client.close()` and context manager
