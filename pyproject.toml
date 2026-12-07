@@ -20,10 +20,10 @@ classifiers = [
 ]
 dependencies = [
     "babel",
+    "httpx2",
     "isodate",
     "more-itertools",
-    "requests",
-    "requests_oauthlib",
+    "oauthlib",
 ]
 
 [project.optional-dependencies]
