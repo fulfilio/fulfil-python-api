@@ -2,7 +2,7 @@
 name = "fulfil_client"
 version = "3.2.0"
 description = "Fulfil REST API Client in Python"
-readme = "README.rst"
+readme = "README.md"
 license = "ISC"
 license-files = ["LICENSE"]
 authors = [{ name = "Fulfil.IO Inc.", email = "hello@fulfil.io" }]
@@ -31,6 +31,7 @@ signals = ["blinker"]
 
 [project.urls]
 Homepage = "https://github.com/fulfilio/fulfil-python-api"
+Changelog = "https://github.com/fulfilio/fulfil-python-api/blob/develop/CHANGELOG.md"
 
 [project.entry-points."kombu.serializers"]
 fulfil = "fulfil_client.contrib.kombu:register_args"
