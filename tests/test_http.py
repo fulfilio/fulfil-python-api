@@ -113,17 +113,26 @@ def test_bearer_auth_header():
 def test_rate_limit_retry_then_success(monkeypatch):
     sleeps = []
     monkeypatch.setattr("fulfil_client.client.time.sleep", sleeps.append)
+    monkeypatch.setattr("fulfil_client.client.time.time", lambda: 1000.0)
     statuses = iter([429, 429, 200])
 
     def handler(request):
         status = next(statuses)
-        headers = {"Retry-After": "3"} if len(sleeps) == 1 else {}
+        # Second 429 says tokens are back in 3s.
+        headers = {"X-RateLimit-Reset": "1003"} if len(sleeps) == 1 else {}
         return httpx2.Response(status, json=[1], headers=headers)
 
     client = make_client(handler, retry_on_rate_limit=True)
     # QUERY is not in urllib3's retryable methods; it must be retried here.
     assert client.model("a").search([]) == [1]
     assert sleeps == [0.5, 3.0]
+
+
+def test_retry_transport_reset_in_past_uses_backoff(monkeypatch):
+    monkeypatch.setattr("fulfil_client.client.time.time", lambda: 1000.0)
+    t = RateLimitRetryTransport(None)
+    response = httpx2.Response(429, headers={"X-RateLimit-Reset": "990"})
+    assert t._delay(1, response) == 1.0
 
 
 def test_rate_limit_retry_exhausted_raises(monkeypatch):
