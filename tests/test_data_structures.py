@@ -6,19 +6,20 @@ pylint option block-disable
 """
 
 import pickle
-import pytest
 import random
 from decimal import Decimal
+
+import pytest
 from babel.numbers import format_currency
 
-from fulfil_client.money import Money
-from fulfil_client.model import ModificationTrackingDict, Query, StringType, MoneyType
 from fulfil_client.exceptions import (
-    ServerError,
-    ClientError,
     AuthenticationError,
+    ClientError,
+    ServerError,
     UserError,
 )
+from fulfil_client.model import ModificationTrackingDict, MoneyType, Query, StringType
+from fulfil_client.money import Money
 
 
 @pytest.fixture
