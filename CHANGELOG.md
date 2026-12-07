@@ -40,3 +40,9 @@ Releases up to 3.2.0 are listed on
   version lives in `pyproject.toml` (`uv version --bump ...`).
 - Exceptions can be pickled (needed when errors cross a Celery worker
   boundary).
+
+### Fixed
+
+- `oauth.Session.get_token()` no longer raises `Warning: Scope has
+  changed` when the server grants a different scope than requested
+  (allowed by RFC 6749). The granted scope is in `token["scope"]`.
