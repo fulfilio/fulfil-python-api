@@ -70,23 +70,6 @@ def json_response(function):
     return wrapper
 
 
-class SessionAuth(requests.auth.AuthBase):
-    "Session Authentication"
-
-    type_ = "Session"
-
-    def __init__(self, login, user_id, session):
-        self.login = login
-        self.user_id = user_id
-        self.session = session
-
-    def __call__(self, r):
-        r.headers["Authorization"] = "Session " + base64.b64encode(
-            "%s:%s:%s" % (self.login, self.user_id, self.session)
-        )
-        return r
-
-
 class BearerAuth(requests.auth.AuthBase):
     "Bearer Authentication"
 
@@ -204,26 +187,6 @@ class Client:
 
     def interactive_report(self, name):
         return InteractiveReport(self, name)
-
-    def login(self, login, password, set_auth=False):
-        """
-        Attempts a login to the remote server
-        and on success returns user id and session
-        or None
-
-        Warning: Do not depend on this. This will be deprecated
-        with SSO.
-
-        param set_auth: sets the authentication on the client
-        """
-        rv = self.session.post(
-            self.host,
-            dumps({"method": "common.db.login", "params": [login, password]}),
-        )
-        rv = loads(rv.content)["result"]
-        if set_auth:
-            self.set_auth(SessionAuth(login, *rv))
-        return rv
 
     def is_auth_alive(self):
         "Return true if the auth is not expired, else false"
