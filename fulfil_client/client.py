@@ -194,13 +194,10 @@ class Client:
         else:
             self.set_auth(auth)
 
-        self.context = {}
-        if context is not None:
-            self.context.update(context)
-        if context is None and self.session.auth:
-            # context is not defined, but auth is there.
-            # try and get a context
-            self.refresh_context()
+        # Context overrides sent with every request. The server builds the
+        # context from the user's preferences and applies these on top, so
+        # there is nothing to fetch or send by default.
+        self.context = dict(context or {})
 
     def set_auth(self, auth):
         self.session.auth = auth
@@ -216,6 +213,14 @@ class Client:
         "Close the underlying connection pool"
         self.session.close()
 
+    def context_params(self, context=None):
+        """
+        Query params carrying the client's context overrides merged with
+        ``context``. Empty when there is nothing to override.
+        """
+        ctx = {**self.context, **(context or {})}
+        return {"context": dumps(ctx)} if ctx else {}
+
     def __enter__(self):
         return self
 
@@ -224,7 +229,9 @@ class Client:
 
     def refresh_context(self):
         """
-        Get the default context of the user and save it
+        Fetch the user's preferences and send them as overrides with every
+        request, pinning the context to its current value. Not needed for
+        normal use: the server applies the latest preferences itself.
         """
         User = self.model("res.user")
 
@@ -392,8 +399,7 @@ class Model:
     def __getattr__(self, name):
         @json_response
         def proxy_method(*args, **kwargs):
-            context = self.client.context.copy()
-            context.update(kwargs.pop("context", {}))
+            context = kwargs.pop("context", None)
             request_logger.debug(
                 "%s.%s::%s::%s" % (self.model_name, name, args, kwargs)
             )
@@ -406,9 +412,7 @@ class Model:
                 http_method,
                 self.path + "/%s" % name,
                 content=dumps(args),
-                params={
-                    "context": dumps(context),
-                },
+                params=self.client.context_params(context),
             )
             response_received.send(rv)
             return rv
@@ -421,13 +425,9 @@ class Model:
 
     @json_response
     def get(self, id, context=None):
-        ctx = self.client.context.copy()
-        ctx.update(context or {})
         rv = self.client.session.get(
             self.path + "/%d" % id,
-            params={
-                "context": dumps(ctx),
-            },
+            params=self.client.context_params(context),
         )
         response_received.send(rv)
         return rv
@@ -492,7 +492,7 @@ class Model:
             "page": page,
             "per_page": per_page,
             "order": dumps(order),
-            "context": dumps(context or self.client.context),
+            **self.client.context_params(context),
         }
         if fields is not None:
             params["field"] = fields
@@ -524,17 +524,14 @@ class Report:
 
     @json_response
     def execute(self, records=None, data=None, **kwargs):
-        context = self.client.context.copy()
-        context.update(kwargs.pop("context", {}))
+        context = kwargs.pop("context", None)
         rv = self.client.session.put(
             self.path,
             json={
                 "objects": records or [],
                 "data": data or {},
             },
-            params={
-                "context": dumps(context),
-            },
+            params=self.client.context_params(context),
         )
         response_received.send(rv)
         return rv
@@ -551,14 +548,11 @@ class InteractiveReport:
 
     @json_response
     def execute(self, **kwargs):
-        context = self.client.context.copy()
-        context.update(kwargs.pop("context", {}))
+        context = kwargs.pop("context", None)
         rv = self.client.session.put(
             self.path,
             content=dumps([kwargs]),
-            params={
-                "context": dumps(context),
-            },
+            params=self.client.context_params(context),
         )
         response_received.send(rv)
         return rv
