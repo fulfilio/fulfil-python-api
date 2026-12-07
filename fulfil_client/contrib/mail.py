@@ -1,15 +1,8 @@
-# -*- coding: utf-8 -*-
-import six
-from email.mime.multipart import MIMEMultipart
+from email import encoders
 from email.header import Header
+from email.mime.base import MIMEBase
+from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-
-if six.PY2:
-    from email.MIMEBase import MIMEBase
-    from email import Encoders
-else:
-    from email.mime.base import MIMEBase
-    import email.encoders as Encoders
 
 
 def render_email(
@@ -75,7 +68,7 @@ def render_email(
         for filename, content in attachments.items():
             part = MIMEBase("application", "octet-stream")
             part.set_payload(content)
-            Encoders.encode_base64(part)
+            encoders.encode_base64(part)
             # XXX: Filename might have to be encoded with utf-8,
             # i.e., part's encoding or with email's encoding
             part.add_header(

@@ -2,7 +2,7 @@ class Error(Exception):
     def __init__(self, message, code):
         self.message = message
         self.code = code
-        super(Exception, self).__init__(message, code)
+        super().__init__(message, code)
 
     def __str__(self):
         return str(self.message)
@@ -23,7 +23,7 @@ class ServerError(Error):
 
     def __init__(self, message, code, sentry_id=None):
         self.sentry_id = sentry_id
-        super(ServerError, self).__init__(message, code)
+        super().__init__(message, code)
 
     def __getnewargs__(self):
         return (self.message, self.code, self.sentry_id)
@@ -55,7 +55,7 @@ class UserError(ClientError):
 
     def __init__(self, message, code, description=None):
         self.description = description
-        super(UserError, self).__init__(message, code)
+        super().__init__(message, code)
 
     def __getnewargs__(self):
         return (self.message, self.code, self.description)

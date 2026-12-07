@@ -113,7 +113,7 @@ class APIKeyAuth(requests.auth.AuthBase):
         return r
 
 
-class Client(object):
+class Client:
     def __init__(
         self,
         subdomain,
@@ -240,7 +240,7 @@ class Client(object):
             return True
 
 
-class WizardSession(object):
+class WizardSession:
     """An object to represent a specific session"""
 
     def __init__(self, wizard, context):
@@ -289,7 +289,7 @@ class WizardSession(object):
         self.wizard.delete(self.session_id)
 
 
-class Wizard(object):
+class Wizard:
     def __init__(self, client, wizard_name, **kwargs):
         self.client = client
         self.wizard_name = wizard_name
@@ -335,7 +335,7 @@ class Wizard(object):
         return rv
 
 
-class Record(object):
+class Record:
     def __init__(self, model, id):
         self.model = model
         self.id = id
@@ -356,7 +356,7 @@ class Record(object):
         return self.model.write([self.id], data)
 
 
-class Model(object):
+class Model:
     def __init__(self, client, model_name):
         self.client = client
         self.model_name = model_name
@@ -486,7 +486,7 @@ class Model(object):
         )
 
 
-class Report(object):
+class Report:
     def __init__(self, client, report_name):
         self.client = client
         self.report_name = report_name
@@ -513,7 +513,7 @@ class Report(object):
         return rv
 
 
-class InteractiveReport(object):
+class InteractiveReport:
     def __init__(self, client, model_name):
         self.client = client
         self.model_name = model_name
@@ -537,7 +537,7 @@ class InteractiveReport(object):
         return rv
 
 
-class AsyncResult(object):
+class AsyncResult:
     """
     When the server returns an AsyncResult (usually for long running tasks),
     an instance of this class is created in the response. The object provides

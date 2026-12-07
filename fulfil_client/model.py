@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Fulfil.IO Model Helper
 
@@ -6,7 +5,6 @@ A collection of model layer APIs to write lesser code
 and better
 """
 
-import six
 import logging
 import functools
 import warnings
@@ -18,14 +16,11 @@ from fulfil_client.money import Money
 import fulfil_client
 from fulfil_client.client import loads, dumps
 
-if six.PY2:
-    from future_builtins import zip
-
 
 cache_logger = logging.getLogger("fulfil_client.cache")
 
 
-class BaseType(object):
+class BaseType:
     """
     A django field like object that implements a descriptor.
     """
@@ -64,43 +59,43 @@ class BaseType(object):
 class IntType(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", int)
-        super(IntType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class BooleanType(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", bool)
-        super(BooleanType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class StringType(BaseType):
     def __init__(self, *args, **kwargs):
-        kwargs.setdefault("cast", six.text_type)
-        super(StringType, self).__init__(*args, **kwargs)
+        kwargs.setdefault("cast", str)
+        super().__init__(*args, **kwargs)
 
 
 class DecimalType(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", Decimal)
-        super(DecimalType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class FloatType(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", float)
-        super(FloatType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class DateTime(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", datetime)
-        super(DateTime, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class Date(BaseType):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("cast", date)
-        super(Date, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class One2ManyType(BaseType):
@@ -108,7 +103,7 @@ class One2ManyType(BaseType):
         self.model_name = model_name
         self.cache = cache
         kwargs.setdefault("cast", list)
-        super(One2ManyType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def __get__(self, instance, owner):
         if instance is None:
@@ -140,7 +135,7 @@ class MoneyType(DecimalType):
 
     def __init__(self, currency_field, *args, **kwargs):
         self.currency_field = currency_field
-        super(MoneyType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def __get__(self, instance, owner):
         if instance:
@@ -167,7 +162,7 @@ class ModelType(IntType):
     def __init__(self, model_name, cache=False, *args, **kwargs):
         self.model_name = model_name
         self.cache = cache
-        super(ModelType, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def __get__(self, instance, owner):
         if instance is None:
@@ -237,7 +232,7 @@ class ModificationTrackingDict(dict):
 
     def __init__(self, *args, **kwargs):
         self.changes = set([])
-        super(ModificationTrackingDict, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
     def __setitem__(self, key, val):
         if key not in self or self[key] != val:
@@ -278,7 +273,7 @@ def return_instance(function):
     return wrapper
 
 
-class classproperty(object):  # NOQA
+class classproperty:  # noqa: N801
     def __init__(self, f):
         self.f = f
 
@@ -286,7 +281,7 @@ class classproperty(object):  # NOQA
         return self.f(owner)
 
 
-class Query(object):
+class Query:
     """
     A sqlalchemy like query object giving developers familiar primitives.
 
@@ -497,8 +492,7 @@ class Query(object):
             self.rpc_model.write(ids, {"active": False})
 
 
-@six.add_metaclass(NamedDescriptorResolverMetaClass)
-class Model(object):
+class Model(metaclass=NamedDescriptorResolverMetaClass):
     """
     Active record design pattern for RPC models.
     """
@@ -707,9 +701,7 @@ class Model(object):
     @property
     def __url__(self):
         "Return the API URL for the record"
-        return "/".join(
-            [self.rpc.client.base_url, self.__model_name__, six.text_type(self.id)]
-        )
+        return "/".join([self.rpc.client.base_url, self.__model_name__, str(self.id)])
 
     @property
     def __client_url__(self):
@@ -719,7 +711,7 @@ class Model(object):
                 self.rpc.client.host,
                 "client/#/model",
                 self.__model_name__,
-                six.text_type(self.id),
+                str(self.id),
             ]
         )
 

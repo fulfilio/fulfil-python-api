@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # pylint: disable=D102
 """
 Test fulfilio data structures
@@ -36,7 +35,7 @@ def mtd():
     )
 
 
-class TestModificationTrackingDict(object):
+class TestModificationTrackingDict:
     def test_no_changes_on_initial_dict(self, mtd):
         assert len(mtd.changes) == 0
 
@@ -71,7 +70,7 @@ def query(client):
     )
 
 
-class TestQuery(object):
+class TestQuery:
     def test_copyability_of_query(self, query):
         query._copy()
 
@@ -157,7 +156,7 @@ def module_model(Model):
     return ModuleModel
 
 
-class TestModel(object):
+class TestModel:
     def test_model_change_tracking(self, res_user_model):
         user = res_user_model.query.first()
         user.name = user.name
@@ -200,7 +199,7 @@ class TestModel(object):
         assert user.__client_url__
 
 
-class TestMoneyType(object):
+class TestMoneyType:
     def test_display_format(self, sale_order_model):
         order = sale_order_model.query.first()
         assert isinstance(order.total_amount, Money)
