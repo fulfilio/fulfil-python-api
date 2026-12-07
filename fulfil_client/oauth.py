@@ -11,7 +11,7 @@ class Session(OAuth2Session):
         self.fulfil_subdomain = subdomain
         if not (client_id and client_secret):
             raise Exception("Missing client_id or client_secret.")
-        super(Session, self).__init__(client_id=client_id, **kwargs)
+        super().__init__(client_id=client_id, **kwargs)
 
     @classmethod
     def setup(cls, client_id, client_secret):

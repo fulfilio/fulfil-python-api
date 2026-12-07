@@ -1,11 +1,7 @@
-# -*- coding: utf-8 -*-
-try:
-    from unittest import mock
-except ImportError:
-    import mock
+from unittest import mock
 
 
-class MockFulfil(object):
+class MockFulfil:
     """
     A Mock object that helps mock away the Fulfil API
     for testing.

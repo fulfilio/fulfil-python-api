@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 from importlib.metadata import version
 
 __author__ = "Fulfil.IO Inc."

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Serialization extension for Kombu, the underlying library
 used by Celery for asynchronous tasks.

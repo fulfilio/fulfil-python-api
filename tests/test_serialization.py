@@ -1,4 +1,3 @@
-# -*- coding: UTF-8 -*-
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
 import json

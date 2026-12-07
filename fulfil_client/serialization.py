@@ -1,21 +1,17 @@
-# -*- coding: UTF-8 -*-
 import datetime
 from collections import namedtuple
 from decimal import Decimal
 from functools import partial
 
-import isodate
-
-try:
-    import simplejson as json
-except ImportError:
-    import json
 import base64
+import json
+
+import isodate
 
 CONTENT_TYPE = "application/vnd.fulfil.v3+json"
 
 
-class JSONDecoder(object):
+class JSONDecoder:
     decoders = {}
 
     @classmethod
@@ -105,11 +101,6 @@ def parse_async_result(dct):
 
 class JSONEncoder(json.JSONEncoder):
     serializers = {}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Force to use our custom decimal with simplejson
-        self.use_decimal = False
 
     @classmethod
     def register(cls, klass, encoder):
