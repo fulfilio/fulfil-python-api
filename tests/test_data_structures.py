@@ -12,7 +12,7 @@ import random
 from decimal import Decimal
 from babel.numbers import format_currency
 
-from money import Money
+from fulfil_client.money import Money
 from fulfil_client.model import ModificationTrackingDict, Query, StringType, MoneyType
 from fulfil_client.exceptions import (
     ServerError,

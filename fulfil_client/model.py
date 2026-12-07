@@ -13,7 +13,7 @@ import warnings
 from datetime import datetime, date
 from copy import copy
 from decimal import Decimal
-from money import Money
+from fulfil_client.money import Money
 
 import fulfil_client
 from fulfil_client.client import loads, dumps
