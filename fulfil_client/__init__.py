@@ -6,5 +6,5 @@ __version__ = version("fulfil_client")
 
 # flake8: noqa
 
-from .client import Client, Model, SessionAuth, APIKeyAuth, BearerAuth, verify_webhook
+from .client import Client, Model, APIKeyAuth, BearerAuth, verify_webhook
 from .exceptions import ClientError, UserError, ServerError
