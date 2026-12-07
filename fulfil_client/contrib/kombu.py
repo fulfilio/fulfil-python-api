@@ -8,7 +8,6 @@ https://docs.celeryproject.org
 This is used in setuptools to register custom endpoint
 """
 
-from fulfil_client.serialization import dumps, loads, CONTENT_TYPE
-
+from fulfil_client.serialization import CONTENT_TYPE, dumps, loads
 
 register_args = (dumps, loads, CONTENT_TYPE, "utf-8")

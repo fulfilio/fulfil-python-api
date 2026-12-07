@@ -6,6 +6,7 @@ Tests for `fulfil_client` module.
 """
 
 import pytest
+
 from fulfil_client import Client, ClientError, ServerError
 
 

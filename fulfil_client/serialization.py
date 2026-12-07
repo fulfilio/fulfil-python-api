@@ -1,10 +1,9 @@
+import base64
 import datetime
+import json
 from collections import namedtuple
 from decimal import Decimal
 from functools import partial
-
-import base64
-import json
 
 import isodate
 

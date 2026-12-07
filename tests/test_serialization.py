@@ -1,12 +1,13 @@
-from datetime import datetime, date, time, timedelta
-from decimal import Decimal
 import json
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+import pytest
+
 from fulfil_client.serialization import (
     dumps,
     loads,
 )
-
-import pytest
 
 # name, python object, v2 serialization, v3 serialization
 SPECIFICATION = {
