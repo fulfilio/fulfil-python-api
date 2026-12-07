@@ -192,3 +192,26 @@ def test_oauth_token_error_raises():
     session.redirect_uri = "https://app/cb"
     with pytest.raises(InvalidGrantError):
         session.get_token("bad")
+
+
+def test_oauth_accepts_granted_scope():
+    """The server may grant a different scope than requested."""
+    Session.setup("cid", "csecret")
+    session = Session(
+        "acme",
+        redirect_uri="https://app/cb",
+        scope=["openid", "email"],
+        transport=httpx2.MockTransport(
+            lambda r: httpx2.Response(
+                200,
+                json={
+                    "access_token": "at",
+                    "token_type": "Bearer",
+                    "scope": "openid sale.order",
+                },
+            )
+        ),
+    )
+    token = session.get_token("the-code")
+    assert token["access_token"] == "at"
+    assert token["scope"] == ["openid", "sale.order"]

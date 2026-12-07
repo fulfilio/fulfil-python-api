@@ -60,8 +60,8 @@ class Session(httpx2.Client):
     def get_token(self, code):
         """
         Exchange an authorization code for a token, store it on the session
-        and return it. Raises an ``oauthlib.oauth2`` error if the server
-        rejects the exchange.
+        and return it. The granted scope is in ``token["scope"]``. Raises an
+        ``oauthlib.oauth2`` error if the server rejects the exchange.
         """
         token_url = str(self.base_url.join("oauth/token"))
         if not is_secure_transport(token_url):
@@ -80,6 +80,9 @@ class Session(httpx2.Client):
             },
             auth=httpx2.BasicAuth(self.client_id, self.client_secret),
         )
-        self._client.parse_request_body_response(rv.text, scope=self.scope)
+        # The user picks permissions on the consent screen, so the granted
+        # scope (in token["scope"]) can differ from the requested one
+        # (RFC 6749 section 5.1). Don't pass scope, or oauthlib raises on it.
+        self._client.parse_request_body_response(rv.text)
         self.token = self._client.token
         return self.token
