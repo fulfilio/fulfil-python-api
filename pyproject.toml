@@ -49,6 +49,9 @@ module-root = ""
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: needs a live Fulfil instance (FULFIL_API_KEY) and Redis",
+]
 
 [tool.ruff]
 target-version = "py311"
