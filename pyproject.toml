@@ -23,7 +23,7 @@ dependencies = [
     "httpx2",
     "isodate",
     "more-itertools",
-    "requests_oauthlib",
+    "oauthlib",
 ]
 
 [project.optional-dependencies]

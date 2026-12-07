@@ -2,7 +2,9 @@
 Offline tests for the HTTP layer, run against httpx2.MockTransport.
 """
 
+import base64
 import json
+from urllib.parse import parse_qs
 
 import httpx2
 import pytest
@@ -10,6 +12,7 @@ import pytest
 from fulfil_client import BearerAuth, Client, ClientError, ServerError
 from fulfil_client.client import RateLimitRetryTransport
 from fulfil_client.exceptions import AuthenticationError, RateLimitError, UserError
+from fulfil_client.oauth import Session
 
 
 def make_client(handler, **kwargs):
@@ -140,3 +143,52 @@ def test_rate_limit_retry_exhausted_raises(monkeypatch):
 def test_retry_transport_backoff_capped():
     t = RateLimitRetryTransport(None, max_backoff=4)
     assert t._delay(10, httpx2.Response(429)) == 4
+
+
+def test_oauth_flow():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        if request.url.path == "/oauth/token":
+            return httpx2.Response(
+                200, json={"access_token": "at", "token_type": "Bearer"}
+            )
+        return httpx2.Response(200, json={})
+
+    Session.setup("cid", "csecret")
+    session = Session("acme", transport=httpx2.MockTransport(handler))
+    url, state = session.create_authorization_url("https://app/cb", ["user_session"])
+    assert url.startswith("https://acme.fulfil.io/oauth/authorize?")
+    assert "state=" + state in url
+
+    token = session.get_token("the-code")
+    assert token["access_token"] == "at"
+    token_request = seen[0]
+    assert token_request.headers["authorization"] == "Basic " + base64.b64encode(
+        b"cid:csecret"
+    ).decode("ascii")
+    assert parse_qs(token_request.content.decode()) == {
+        "grant_type": ["authorization_code"],
+        "code": ["the-code"],
+        "redirect_uri": ["https://app/cb"],
+    }
+
+    session.get("api/v2/model/res.user")
+    assert seen[1].url == "https://acme.fulfil.io/api/v2/model/res.user"
+    assert seen[1].headers["authorization"] == "Bearer at"
+
+
+def test_oauth_token_error_raises():
+    from oauthlib.oauth2 import InvalidGrantError
+
+    Session.setup("cid", "csecret")
+    session = Session(
+        "acme",
+        transport=httpx2.MockTransport(
+            lambda r: httpx2.Response(400, json={"error": "invalid_grant"})
+        ),
+    )
+    session.redirect_uri = "https://app/cb"
+    with pytest.raises(InvalidGrantError):
+        session.get_token("bad")

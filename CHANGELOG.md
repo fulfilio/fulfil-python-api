@@ -22,6 +22,10 @@ Releases up to 3.2.0 are listed on
 - `retry_on_rate_limit` retries 429s on every method (QUERY and POST were
   not retried before), honours `Retry-After`, and raises `RateLimitError`
   once retries run out instead of `requests.exceptions.RetryError`.
+- `oauth.Session` is an `httpx2.Client` built on `oauthlib` instead of
+  `requests_oauthlib.OAuth2Session`. `base_url` is an `httpx2.URL`, so use
+  `base_url.join(path)` instead of string concatenation. The token request
+  is unchanged (client credentials as Basic auth).
 
 ### Changed
 
