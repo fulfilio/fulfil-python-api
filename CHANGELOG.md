@@ -38,6 +38,11 @@ Releases up to 3.2.0 are listed on
 
 ### Changed
 
+- Every request identifies the library in its `User-Agent`, e.g.
+  `fulfil-client-python/4.0.0 python/3.12.4 httpx2/2.18.1`. A custom
+  `user_agent` (`Client(user_agent="MyApp/1.0")` or `set_user_agent()`)
+  is sent ahead of it instead of replacing it. The default was
+  `Python Client`.
 - `Model.find(context=...)` merges with the client's context like every
   other call, instead of replacing it.
 - Default timeout: 10s connect, no read timeout. Override with

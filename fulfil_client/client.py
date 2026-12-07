@@ -2,11 +2,13 @@ import base64
 import hashlib
 import hmac
 import logging
+import platform
 import time
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime
 from functools import wraps
+from importlib.metadata import version
 
 import httpx2
 from more_itertools import chunked
@@ -23,6 +25,18 @@ from .serialization import dumps, loads
 from .signals import response_received
 
 request_logger = logging.getLogger("fulfil_client.request")
+
+#: Identifies this library in the User-Agent of every request.
+CLIENT_USER_AGENT = (
+    f"fulfil-client-python/{version('fulfil_client')} "
+    f"python/{platform.python_version()} httpx2/{httpx2.__version__}"
+)
+
+
+def build_user_agent(user_agent=None):
+    "``user_agent`` (e.g. ``MyApp/1.0``) followed by the client's own tokens"
+    return f"{user_agent} {CLIENT_USER_AGENT}" if user_agent else CLIENT_USER_AGENT
+
 
 #: Default timeout: fail fast when the host is unreachable, but never cut off
 #: a slow RPC (reports, large writes) while the server is still working on it.
@@ -153,13 +167,15 @@ class Client:
         api_key=None,
         context=None,
         auth=None,
-        user_agent="Python Client",
+        user_agent=None,
         base_url="fulfil.io",
         retry_on_rate_limit=False,
         timeout=DEFAULT_TIMEOUT,
         transport=None,
     ):
         """
+        :param user_agent: Identifies your application, e.g. ``MyApp/1.0``.
+                           Sent ahead of the client's own version tokens.
         :param timeout: Passed to :class:`httpx2.Client`. Defaults to a 10s
                         connect timeout and no read timeout.
         :param transport: An :class:`httpx2.BaseTransport` to send requests
@@ -187,7 +203,7 @@ class Client:
             transport=transport,
             timeout=timeout,
             follow_redirects=True,
-            headers={"User-Agent": user_agent},
+            headers={"User-Agent": build_user_agent(user_agent)},
         )
         if api_key is not None:
             self.set_auth(APIKeyAuth(api_key))
@@ -207,7 +223,7 @@ class Client:
             self.base_url = "%s/api/v2" % self.host
 
     def set_user_agent(self, user_agent):
-        self.session.headers.update({"User-Agent": user_agent})
+        self.session.headers.update({"User-Agent": build_user_agent(user_agent)})
 
     def close(self):
         "Close the underlying connection pool"
