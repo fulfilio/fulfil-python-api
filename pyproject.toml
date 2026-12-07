@@ -1,0 +1,57 @@
+[project]
+name = "fulfil_client"
+version = "3.2.0"
+description = "Fulfil REST API Client in Python"
+readme = "README.rst"
+license = "ISC"
+license-files = ["LICENSE"]
+authors = [{ name = "Fulfil.IO Inc.", email = "hello@fulfil.io" }]
+requires-python = ">=3.11"
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+]
+dependencies = [
+    "babel",
+    "isodate",
+    "more-itertools",
+    "requests",
+    "requests_oauthlib",
+    "money",
+    "six",
+]
+
+[project.optional-dependencies]
+signals = ["blinker"]
+
+[project.urls]
+Homepage = "https://github.com/fulfilio/fulfil-python-api"
+
+[project.entry-points."kombu.serializers"]
+fulfil = "fulfil_client.contrib.kombu:register_args"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "redis",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

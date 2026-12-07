@@ -1,4 +1,0 @@
-pytest
-bumpversion
-mock
-redis
