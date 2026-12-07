@@ -3,6 +3,8 @@ from oauthlib.common import generate_token
 from oauthlib.oauth2 import InsecureTransportError, WebApplicationClient
 from oauthlib.oauth2.rfc6749.utils import is_secure_transport
 
+from fulfil_client.client import build_user_agent
+
 
 class Session(httpx2.Client):
     """
@@ -24,6 +26,7 @@ class Session(httpx2.Client):
         self.token = token or {}
         self._client = WebApplicationClient(self.client_id, token=self.token)
         kwargs.setdefault("auth", self._bearer_auth_flow)
+        kwargs.setdefault("headers", {"User-Agent": build_user_agent()})
         if subdomain == "localhost":
             kwargs.setdefault("base_url", "http://localhost:8000/")
         else:

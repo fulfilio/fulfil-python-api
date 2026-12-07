@@ -10,7 +10,7 @@ import httpx2
 import pytest
 
 from fulfil_client import BearerAuth, Client, ClientError, ServerError
-from fulfil_client.client import RateLimitRetryTransport
+from fulfil_client.client import CLIENT_USER_AGENT, RateLimitRetryTransport
 from fulfil_client.exceptions import AuthenticationError, RateLimitError, UserError
 from fulfil_client.oauth import Session
 
@@ -42,7 +42,25 @@ def test_rpc_request_shape():
     assert json.loads(query.url.params["context"]) == {"company": 1}
     assert json.loads(query.content) == [[], 0, 1, None, ["name"]]
     assert query.headers["x-api-key"] == "api-key"
-    assert query.headers["user-agent"] == "test-agent"
+    assert query.headers["user-agent"] == "test-agent " + CLIENT_USER_AGENT
+
+
+def test_default_user_agent():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(200, json=[])
+
+    client = make_client(handler)
+    client.model("a").search([])
+    client.set_user_agent("MyApp/2.0")
+    client.model("a").search([])
+    ua = seen[0].headers["user-agent"]
+    assert ua == CLIENT_USER_AGENT
+    assert ua.startswith("fulfil-client-python/")
+    assert " python/" in ua and " httpx2/" in ua
+    assert seen[1].headers["user-agent"] == "MyApp/2.0 " + CLIENT_USER_AGENT
 
 
 def test_find_omits_field_param_when_none():
@@ -205,6 +223,7 @@ def test_oauth_flow():
     token = session.get_token("the-code")
     assert token["access_token"] == "at"
     token_request = seen[0]
+    assert token_request.headers["user-agent"] == CLIENT_USER_AGENT
     assert token_request.headers["authorization"] == "Basic " + base64.b64encode(
         b"cid:csecret"
     ).decode("ascii")
