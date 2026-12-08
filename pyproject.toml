@@ -1,6 +1,6 @@
 [project]
 name = "fulfil_client"
-version = "3.2.0"
+version = "4.0.0"
 description = "Fulfil REST API Client in Python"
 readme = "README.md"
 license = "ISC"

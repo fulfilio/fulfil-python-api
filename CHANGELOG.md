@@ -5,6 +5,8 @@ Releases up to 3.2.0 are listed on
 
 ## Unreleased
 
+## 4.0.0 - 2026-12-08
+
 ### Breaking
 
 - Python 3.11+ only. Python 2 compatibility code (`six`, `mock`,
