@@ -5,6 +5,16 @@ Releases up to 3.2.0 are listed on
 
 ## Unreleased
 
+### Fixed
+
+- Model RPC calls send `Content-Type: application/json`. Fulfil's edge
+  load balancer rejects a QUERY without a Content-Type with an empty 400,
+  so every read call (`search`, `read`, `search_read`, `search_count`)
+  failed on 4.0.0.
+- A 400, 401 or 429 whose body is not JSON raises `ClientError`,
+  `AuthenticationError` or `RateLimitError` with the status code and body,
+  instead of `JSONDecodeError`.
+
 ## 4.0.0 - 2026-12-08
 
 ### Breaking

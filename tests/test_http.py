@@ -42,6 +42,8 @@ def test_rpc_request_shape():
     assert json.loads(query.url.params["context"]) == {"company": 1}
     assert json.loads(query.content) == [[], 0, 1, None, ["name"]]
     assert query.headers["x-api-key"] == "api-key"
+    assert query.headers["content-type"] == "application/json"
+    assert put.headers["content-type"] == "application/json"
     assert query.headers["user-agent"] == "test-agent " + CLIENT_USER_AGENT
 
 
@@ -117,6 +119,17 @@ def test_report_sends_json_body():
 
     make_client(handler).report("sale.order").execute(records=[1])
     assert json.loads(seen[0].content) == {"objects": [1], "data": {}}
+
+
+@pytest.mark.parametrize(
+    "status, exc",
+    [(400, ClientError), (401, AuthenticationError), (429, RateLimitError)],
+)
+def test_non_json_error_body_keeps_status(status, exc):
+    client = make_client(lambda request: httpx2.Response(status, text=""))
+    with pytest.raises(exc) as info:
+        client.model("res.partner").search([])
+    assert info.value.code == status
 
 
 @pytest.mark.parametrize(

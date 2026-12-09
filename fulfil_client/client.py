@@ -90,6 +90,18 @@ class RateLimitRetryTransport(httpx2.BaseTransport):
         self.transport.close()
 
 
+def _error_body(rv):
+    """
+    The decoded JSON body of an error response, or its text when it is not
+    JSON (e.g. the empty 400 a load balancer sends), so the caller always
+    gets the status code instead of a JSONDecodeError.
+    """
+    try:
+        return loads(rv.text)
+    except ValueError:
+        return rv.text
+
+
 def json_response(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -97,8 +109,8 @@ def json_response(function):
         if rv.status_code != httpx2.codes.OK:
             if rv.status_code == 400:
                 # Usually an user error
-                error = loads(rv.text)
-                if error.get("type") == "UserError":
+                error = _error_body(rv)
+                if isinstance(error, dict) and error.get("type") == "UserError":
                     # These are error messages meant to be displayed to the
                     # user.
                     raise UserError(
@@ -114,9 +126,9 @@ def json_response(function):
                 # Bearer tokens may have expired or the user may have
                 # logged out. Either way raise this error so the app
                 # can decide how to handle logouts.
-                raise AuthenticationError(loads(rv.text), rv.status_code)
+                raise AuthenticationError(_error_body(rv), rv.status_code)
             elif rv.status_code == 429:
-                raise RateLimitError(loads(rv.text), rv.status_code)
+                raise RateLimitError(_error_body(rv), rv.status_code)
             elif 402 <= rv.status_code and rv.status_code < 500:
                 # 4XX range errors always have a JSON response
                 # with a code, message and description.
@@ -429,6 +441,9 @@ class Model:
                 self.path + "/%s" % name,
                 content=dumps(args),
                 params=self.client.context_params(context),
+                # Fulfil's edge load balancer rejects a QUERY without a
+                # Content-Type with an empty 400.
+                headers={"Content-Type": "application/json"},
             )
             response_received.send(rv)
             return rv
