@@ -5,6 +5,8 @@ Releases up to 3.2.0 are listed on
 
 ## Unreleased
 
+## 4.0.1 - 2026-12-10
+
 ### Fixed
 
 - Model RPC calls send `Content-Type: application/json`. Fulfil's edge
